@@ -1,0 +1,8 @@
+/build/
+/.venv/
+/runs/
+/hpc-env.sh
+__pycache__/
+*.pyc
+
+/cluster-results/
