@@ -22,7 +22,7 @@ export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 BLIS_NUM_THREADS=1 NUMEXPR_NUM_T
 if [[ -n ${SLURM_JOB_ID:-} ]]; then
     if [[ $kind == threads ]]; then
         export POISSON_PIN_THREADS=1 OMP_PLACES=threads OMP_PROC_BIND=close
-        exec srun --exact --nodes=1 --ntasks=1 --cpus-per-task="$workers" \
+        exec srun --nodes=1 --ntasks=1 --cpus-per-task="$workers" \
             --cpu-bind=threads --kill-on-bad-exit=1 "${command[@]}" "$@"
     fi
     ranks_per_node=${RANKS_PER_NODE:-56}
@@ -31,6 +31,13 @@ if [[ -n ${SLURM_JOB_ID:-} ]]; then
         exit 2
     fi
     nodes=$(( (workers + ranks_per_node - 1) / ranks_per_node ))
+    if [[ ${MPI_TYPE:-pmix} == mpirun ]]; then
+        if (( workers > SLURM_NTASKS || nodes > SLURM_JOB_NUM_NODES )); then
+            echo "Requested MPI size exceeds Slurm allocation" >&2
+            exit 2
+        fi
+        exec mpirun -np "$workers" --use-hwthread-cpus --map-by slot --bind-to hwthread "${command[@]}" "$@"
+    fi
     max_on_node=$(( (workers + nodes - 1) / nodes ))
     exec srun --exact --nodes="$nodes" --ntasks="$workers" --ntasks-per-node="$max_on_node" \
         --cpus-per-task=1 --distribution=block:cyclic --cpu-bind=threads \

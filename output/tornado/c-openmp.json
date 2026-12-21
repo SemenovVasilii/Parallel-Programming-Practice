@@ -1,0 +1,1 @@
+{"implementation":"c-openmp","case":"quadratic","n":15,"workers":4,"iterations":1068,"state":"converged","update_inf":9.7006846999647678e-11,"residual_inf":9.9334670267126057e-08,"error_inf":4.9942974200689605e-09,"seconds":0.00147651100997}

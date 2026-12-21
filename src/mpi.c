@@ -55,27 +55,8 @@ static int gather_output(const Options *o, const Grid *g, int parity, int worker
     return ok;
 }
 
-int main(int argc, char **argv)
+static int solve(Options options, int rank, int workers)
 {
-    MPI_Init(&argc, &argv);
-    int rank, workers;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    MPI_Comm_size(MPI_COMM_WORLD, &workers);
-    Options options;
-    int parsed = 0;
-    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
-        if (rank == 0) parse_options(argc, argv, 0, &options);
-        MPI_Finalize();
-        return 0;
-    }
-    parsed = parse_options(argc, argv, 0, &options);
-    if (parsed || workers > options.n) {
-        if (rank == 0 && parsed < 0) fprintf(stderr, "Invalid options; see --help\n");
-        if (rank == 0 && !parsed) fprintf(stderr, "MPI ranks must not exceed n\n");
-        MPI_Finalize();
-        return parsed == 1 ? 0 : 2;
-    }
-
     int first, rows;
     split_rows(options.n, workers, rank, &first, &rows);
     Grid grid;
@@ -114,6 +95,40 @@ int main(int argc, char **argv)
         print_result("c-mpi", &options, workers, &result);
     }
     grid_free(&grid);
-    MPI_Finalize();
     return ok ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    MPI_Init(&argc, &argv);
+    int rank, workers;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &workers);
+    Options options;
+    int parsed = 0;
+    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        if (rank == 0) parse_options(argc, argv, 0, &options);
+        MPI_Finalize();
+        return 0;
+    }
+    parsed = parse_options(argc, argv, 0, &options);
+    if (parsed || workers > options.n) {
+        if (rank == 0 && parsed < 0) fprintf(stderr, "Invalid options; see --help\n");
+        if (rank == 0 && !parsed) fprintf(stderr, "MPI ranks must not exceed n\n");
+        MPI_Finalize();
+        return parsed == 1 ? 0 : 2;
+    }
+
+    const char *value = getenv("POISSON_MPI_RUNS");
+    char *end = NULL;
+    long runs = value ? strtol(value, &end, 10) : 1;
+    int status = 0;
+    if ((value && *end) || runs < 1 || runs > 100 || (runs > 1 && options.output)) {
+        if (rank == 0) fprintf(stderr, "Invalid MPI batch size or output path\n");
+        status = 2;
+    }
+    for (long i = 0; i < runs && !status; ++i)
+        status = solve(options, rank, workers);
+    MPI_Finalize();
+    return status;
 }

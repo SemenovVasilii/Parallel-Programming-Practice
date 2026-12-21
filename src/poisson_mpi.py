@@ -1,6 +1,7 @@
 import argparse
 import json
 import math
+import os
 import sys
 
 import numpy as np
@@ -164,4 +165,10 @@ def solve(comm, options):
 
 if __name__ == "__main__":
     comm = MPI.COMM_WORLD
-    sys.exit(solve(comm, options_for(comm)))
+    options = options_for(comm)
+    runs = int(os.getenv("POISSON_MPI_RUNS", "1"))
+    if not 1 <= runs <= 100 or (runs > 1 and options.output):
+        sys.exit("Invalid MPI batch size or output path")
+    for _ in range(runs):
+        if solve(comm, options):
+            sys.exit(1)

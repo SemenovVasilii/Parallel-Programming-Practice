@@ -30,20 +30,30 @@ def worker_counts(spec, limit):
     return sorted(points)
 
 
-def run(impl, workers, n, iterations):
+def run(impl, workers, n, iterations, count=1):
     command = [
         "bash", str(ROOT / "scripts/launch.sh"), impl, str(workers),
         "--case", "sine", "--n", str(n), "--iters", str(iterations),
     ]
     start = time.monotonic()
-    process = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    env = dict(os.environ, POISSON_MPI_RUNS=str(count))
+    process = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
     wall = time.monotonic() - start
     if process.returncode:
         raise RuntimeError(f"{impl} p={workers} exited with {process.returncode}\n{process.stdout}")
     try:
-        stats = json.loads(process.stdout)
+        results = [json.loads(line) for line in process.stdout.splitlines()]
     except ValueError as error:
-        raise RuntimeError(f"Expected a single JSON result: {process.stdout!r}") from error
+        raise RuntimeError(f"Expected JSON results: {process.stdout!r}") from error
+    if len(results) != count:
+        raise ValueError(f"expected {count} results, got {len(results)}")
+    for stats in results:
+        validate(stats, impl, workers, n, iterations)
+        stats["wall_seconds"] = wall / count
+    return results
+
+
+def validate(stats, impl, workers, n, iterations):
     expected = (impl, workers, n, iterations, "sine", "fixed")
     actual = tuple(stats[key] for key in ("implementation", "workers", "n", "iterations", "case", "state"))
     if actual != expected:
@@ -53,8 +63,7 @@ def run(impl, workers, n, iterations):
             raise ValueError(f"invalid {key}: {stats}")
     if stats["seconds"] <= 0:
         raise ValueError(f"nonpositive solver time: {stats}")
-    stats["wall_seconds"] = wall
-    return stats
+
 
 
 def main():
@@ -91,11 +100,14 @@ def main():
         writer.writeheader()
         file.flush()
         for workers in counts:
-            for _ in range(args.warmups):
-                run(args.implementation, workers, args.n, args.iters)
+            count = args.warmups + args.repeats
+            workload = (args.implementation, workers, args.n, args.iters)
+            if args.implementation.endswith("-mpi") and count <= 100:
+                results = run(*workload, count)
+            else:
+                results = [run(*workload)[0] for _ in range(count)]
             times = []
-            for repeat in range(1, args.repeats + 1):
-                stats = run(args.implementation, workers, args.n, args.iters)
+            for repeat, stats in enumerate(results[args.warmups:], 1):
                 metrics = tuple(stats[key] for key in ("update_inf", "residual_inf", "error_inf"))
                 if reference is None:
                     reference = metrics
