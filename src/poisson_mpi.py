@@ -1,4 +1,3 @@
-"""Five-point Jacobi solver with one strip per MPI rank."""
 import argparse
 import json
 import math

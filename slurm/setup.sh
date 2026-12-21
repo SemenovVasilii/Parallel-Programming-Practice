@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Source from the repository root in a Slurm batch or interactive shell.
 if [[ -f ./hpc-env.sh ]]; then
     source ./hpc-env.sh
 fi

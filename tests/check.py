@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Cross-check complete grids against independent scalar and linear-system references."""
 import argparse
 import json
 import math

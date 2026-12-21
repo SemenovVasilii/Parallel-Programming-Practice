@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Uniform entry point for local and Slurm runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Compute strong-scaling metrics from a set of raw CSV files."""
 import argparse
 from collections import defaultdict
 import csv

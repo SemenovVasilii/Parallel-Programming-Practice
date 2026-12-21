@@ -43,8 +43,6 @@ static void *solve(void *argument)
                 team->iterations = step + 1;
             }
             pthread_barrier_wait(&team->barrier);
-            // Each worker reads the shared maximum before it can publish its next update.
-            // The next reduction cannot run until all workers arrive at the next barrier.
             if (team->update <= o->tolerance)
                 return NULL;
         }

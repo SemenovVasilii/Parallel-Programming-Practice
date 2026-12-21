@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Run a fixed-workload scaling series and retain every measured sample."""
 import argparse
 import csv
 from datetime import datetime, timezone
